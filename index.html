@@ -331,7 +331,7 @@ button:focus-visible,.vinyl:focus-visible{outline:3px solid var(--cyan);outline-
     <button class="cta" id="again">Jugar de nuevo</button>
   </section>
 <section id="art" class="scr">
-    <div class="hero" id="ah"><button id="ab" aria-label="Volver">←</button><div class="ht"><h1 id="an"></h1><div class="pn" id="as"></div></div></div>
+    <div class="hero" id="ah"><button id="ab" aria-label="Volver">&larr;</button><div class="ht"><h1 id="an"></h1><div class="pn" id="as"></div></div></div>
     <div class="card"><h3>Ranking</h3><div class="list" id="ar"></div></div>
     <button class="play" id="ap">Jugar</button>
   </section>
@@ -374,14 +374,14 @@ button:focus-visible,.vinyl:focus-visible{outline:3px solid var(--cyan);outline-
 </main>
 
 <nav id="nav" aria-label="Menú principal"><div class="in">
-  <button data-go="genres" class="on"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="2.5"></circle><path d="M12 3a9 9 0 0 1 9 9"></path></svg></span>Inicio</button>
-  <button data-go="search"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg></span>Buscar</button>
-  <button data-go="battle" class="mid"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"></path></svg></span>Batalla</button>
-  <button data-go="rank"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"></path><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"></path></svg></span>Ranking</button>
-  <button data-go="chat"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path><path d="M8 10h8"></path></svg></span>Chat</button>
+  <button data-go="genres" class="on"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3a9 9 0 0 1 9 9"/></svg></span>Inicio</button>
+  <button data-go="search"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></span>Buscar</button>
+  <button data-go="battle" class="mid"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></span>Batalla</button>
+  <button data-go="rank"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg></span>Ranking</button>
+  <button data-go="chat"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8"/></svg></span>Chat</button>
 </div></nav>
 <div id="sheet" hidden><div class="bk" id="sbk"></div><div class="sp"><i class="hd"></i>
-  <div class="st"><h2>Elige un modo de juego</h2><button id="sx" aria-label="Cerrar">✕</button></div>
+  <div class="st"><h2>Elige un modo de juego</h2><button id="sx" aria-label="Cerrar">&#10005;</button></div>
   <div class="sn" id="sn"></div>
   <button class="mode" id="pm"><b>Quiz individual</b><span>3 canciones: tema, año y artista</span></button>
   <button class="mode" id="pa2"><b>Adivina el artista</b><span>Suena el tema y elegís quién lo canta</span></button>
@@ -1437,32 +1437,50 @@ $("#clearCache").onclick = () => {
 };
 
 /* =========================================
-   NUEVAS FUNCIONES: DEEZER API
+   NUEVAS FUNCIONES: DEEZER API (USANDO JSONP)
    ========================================= */
+
+// Función auxiliar para peticiones JSONP
+function deezerJsonp(url) {
+  return new Promise((resolve, reject) => {
+    const cbName = 'dzCb_' + Math.round(100000 * Math.random());
+    window[cbName] = (data) => {
+      resolve(data);
+      document.body.removeChild(script);
+      delete window[cbName];
+    };
+    const script = document.createElement('script');
+    script.src = `${url}&output=jsonp&callback=${cbName}`;
+    script.onerror = () => {
+      reject(new Error('Error de red JSONP'));
+      document.body.removeChild(script);
+      delete window[cbName];
+    };
+    document.body.appendChild(script);
+  });
+}
+
 async function loadDeezerChristian() {
   const gc = $("#gc");
   if (!gc) return;
   gc.innerHTML = '<div style="padding:20px;color:var(--mut);font-size:14px;">Cargando música desde Deezer...</div>';
   
-  // Artistas cristianos populares para buscar en Deezer
   const artists = ["Hillsong Worship", "Hillsong United", "Elevation Worship", "Bethel Music", "Marcos Witt", "Alex Campos", "Jesús Adrián Romero", "Miel San Marcos"];
   let allSongs = [];
 
   try {
     for (let i = 0; i < artists.length; i++) {
-      // 1. Buscar el ID del artista
-      const resArtist = await fetch(`https://api.deezer.com/search/artist?q=${encodeURIComponent(artists[i])}`);
-      const dataArtist = await resArtist.json();
+      // 1. Buscar el ID del artista usando JSONP
+      const dataArtist = await deezerJsonp(`https://api.deezer.com/search/artist?q=${encodeURIComponent(artists[i])}`);
       
-      if (dataArtist.data && dataArtist.data.length > 0) {
+      if (dataArtist && dataArtist.data && dataArtist.data.length > 0) {
         const artistId = dataArtist.data[0].id;
         const artistPic = dataArtist.data[0].picture_big;
         
-        // 2. Traer sus temas más populares
-        const resTop = await fetch(`https://api.deezer.com/artist/${artistId}/top?limit=5`);
-        const dataTop = await resTop.json();
+        // 2. Traer sus temas más populares usando JSONP
+        const dataTop = await deezerJsonp(`https://api.deezer.com/artist/${artistId}/top?limit=5`);
         
-        if (dataTop.data) {
+        if (dataTop && dataTop.data) {
           dataTop.data.forEach(t => {
             if(t.preview) { // Solo si tiene muestra de 30s
               allSongs.push([
@@ -1516,17 +1534,17 @@ async function loadDeezerChristian() {
     
   } catch (e) {
     gc.innerHTML = '<div style="padding:20px;color:var(--bad);font-size:14px;">Error al conectar con Deezer.</div>';
+    console.error("Error Deezer:", e);
   }
 }
 
-/* Botón para probar la API de Deezer */
+/* Botón para probar la API de Deezer usando JSONP */
 $("#testDeezer").onclick = async () => {
   const btn = $("#testDeezer");
   btn.disabled = true;
   btn.textContent = "Conectando...";
   try {
-    const res = await fetch(`https://api.deezer.com/search?q=track:"Shape of You" artist:"Ed Sheeran"&limit=1`);
-    const data = await res.json();
+    const data = await deezerJsonp(`https://api.deezer.com/search?q=track:"Shape of You" artist:"Ed Sheeran"&limit=1`);
     
     if (data && data.data && data.data.length > 0 && data.data[0].preview) {
       say("¡Éxito! Deezer devuelve audio.", true);
