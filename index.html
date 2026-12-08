@@ -450,7 +450,9 @@ async function getDeezerPreview(titulo, artista) {
   try {
     const qTitle = encodeURIComponent(`track:"${titulo}"`);
     const qArtist = encodeURIComponent(`artist:"${artista}"`);
-    const res = await fetch(`https://api.deezer.com/search?q=${qTitle} ${qArtist}&limit=1`);
+    // Usamos un proxy público para saltar el bloqueo CORS
+    const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(`https://api.deezer.com/search?q=${qTitle} ${qArtist}&limit=1`)}`;
+    const res = await fetch(proxyUrl);
     const data = await res.json();
     if (data && data.data && data.data.length > 0) {
       const previewUrl = data.data[0].preview;
@@ -1437,29 +1439,8 @@ $("#clearCache").onclick = () => {
 };
 
 /* =========================================
-   NUEVAS FUNCIONES: DEEZER API (USANDO JSONP)
+   NUEVAS FUNCIONES: DEEZER API USANDO CORS PROXY
    ========================================= */
-
-// Función auxiliar para peticiones JSONP
-function deezerJsonp(url) {
-  return new Promise((resolve, reject) => {
-    const cbName = 'dzCb_' + Math.round(100000 * Math.random());
-    window[cbName] = (data) => {
-      resolve(data);
-      document.body.removeChild(script);
-      delete window[cbName];
-    };
-    const script = document.createElement('script');
-    script.src = `${url}&output=jsonp&callback=${cbName}`;
-    script.onerror = () => {
-      reject(new Error('Error de red JSONP'));
-      document.body.removeChild(script);
-      delete window[cbName];
-    };
-    document.body.appendChild(script);
-  });
-}
-
 async function loadDeezerChristian() {
   const gc = $("#gc");
   if (!gc) return;
@@ -1470,23 +1451,27 @@ async function loadDeezerChristian() {
 
   try {
     for (let i = 0; i < artists.length; i++) {
-      // 1. Buscar el ID del artista usando JSONP
-      const dataArtist = await deezerJsonp(`https://api.deezer.com/search/artist?q=${encodeURIComponent(artists[i])}`);
+      // 1. Buscar el ID del artista usando PROXY
+      const proxyUrlArtist = `https://api.allorigins.win/raw?url=${encodeURIComponent(`https://api.deezer.com/search/artist?q=${encodeURIComponent(artists[i])}`)}`;
+      const resArtist = await fetch(proxyUrlArtist);
+      const dataArtist = await resArtist.json();
       
-      if (dataArtist && dataArtist.data && dataArtist.data.length > 0) {
+      if (dataArtist.data && dataArtist.data.length > 0) {
         const artistId = dataArtist.data[0].id;
         const artistPic = dataArtist.data[0].picture_big;
         
-        // 2. Traer sus temas más populares usando JSONP
-        const dataTop = await deezerJsonp(`https://api.deezer.com/artist/${artistId}/top?limit=5`);
+        // 2. Traer sus temas más populares usando PROXY
+        const proxyUrlTop = `https://api.allorigins.win/raw?url=${encodeURIComponent(`https://api.deezer.com/artist/${artistId}/top?limit=5`)}`;
+        const resTop = await fetch(proxyUrlTop);
+        const dataTop = await resTop.json();
         
-        if (dataTop && dataTop.data) {
+        if (dataTop.data) {
           dataTop.data.forEach(t => {
-            if(t.preview) { // Solo si tiene muestra de 30s
+            if(t.preview) { 
               allSongs.push([
                 t.title, 
                 t.artist.name, 
-                0, // Año (lo busca iTunes después)
+                0, 
                 "Cristiana", 
                 t.preview, 
                 t.album.cover_big || artistPic, 
@@ -1499,12 +1484,12 @@ async function loadDeezerChristian() {
           });
         }
       }
+      // Pequeña pausa para no saturar el proxy
+      await new Promise(r => setTimeout(r, 300));
     }
     
-    // Agregar estas canciones a la biblioteca global para poder jugar con ellas
     SONGS.push(...allSongs);
     
-    // Armar la tarjeta visual en la interfaz
     gc.innerHTML = "";
     if (allSongs.length === 0) {
       gc.innerHTML = '<div style="padding:20px;color:var(--mut);font-size:14px;">No se encontraron temas en este momento.</div>';
@@ -1516,14 +1501,12 @@ async function loadDeezerChristian() {
     b.style.setProperty("--c1", "#27e1ff");
     b.style.setProperty("--c2", "#1a2257");
     
-    // Portada de la tarjeta
     const im = document.createElement("div");
     im.className = "im one";
     const img = new Image();
     img.src = allSongs[0][5];
     im.appendChild(img);
     
-    // Texto
     const tx = document.createElement("div");
     tx.className = "tx";
     tx.innerHTML = `<b>Cristiana (API)</b><small>${allSongs.length} temas cargados</small>`;
@@ -1538,13 +1521,15 @@ async function loadDeezerChristian() {
   }
 }
 
-/* Botón para probar la API de Deezer usando JSONP */
+/* Botón para probar la API de Deezer usando PROXY */
 $("#testDeezer").onclick = async () => {
   const btn = $("#testDeezer");
   btn.disabled = true;
   btn.textContent = "Conectando...";
   try {
-    const data = await deezerJsonp(`https://api.deezer.com/search?q=track:"Shape of You" artist:"Ed Sheeran"&limit=1`);
+    const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(`https://api.deezer.com/search?q=track:"Shape of You" artist:"Ed Sheeran"&limit=1`)}`;
+    const res = await fetch(proxyUrl);
+    const data = await res.json();
     
     if (data && data.data && data.data.length > 0 && data.data[0].preview) {
       say("¡Éxito! Deezer devuelve audio.", true);
@@ -1556,6 +1541,7 @@ $("#testDeezer").onclick = async () => {
   } catch (error) {
     say("Error de red. Revisá tu internet.", false);
     btn.textContent = "Error de conexión";
+    console.error(error);
   }
   
   setTimeout(() => {
